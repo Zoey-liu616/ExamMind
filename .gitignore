@@ -1,0 +1,14 @@
+.env*
+.streamlit/secrets*
+private_data/
+data/
+*.pdf
+*.sqlite*
+*.db
+*.bak
+*.tmp
+*.log
+__pycache__/
+.venv/
+.vscode/
+*.pyc

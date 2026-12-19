@@ -1,0 +1,10 @@
+[server]
+headless = true
+maxUploadSize = 50
+
+[client]
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#1377CB"
