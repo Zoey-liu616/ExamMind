@@ -1,4 +1,4 @@
-from embedding_service import search_chunks
+from embedding_service import search_chunks, prepare_text
 from llm_test import generate_answer
 
 def rewrite_query(query):
@@ -20,6 +20,7 @@ def rewrite_query(query):
 
 def ask_question(file_path, query):
 
+    prepare_text(file_path)
     search_query=rewrite_query(query)
 
     results = search_chunks(file_path, search_query, top_k=3)

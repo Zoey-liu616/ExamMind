@@ -1,3 +1,4 @@
+from embedding_service import MaterialError
 from accounts import data_dir
 import streamlit as st
 from pathlib import Path
@@ -10,14 +11,9 @@ def show_rag():
 
     folder = (data_dir() / "uploads")
 
-    pdf_files = [
-        file for file in folder.glob("*.pdf")
-        if ((data_dir() / "processed") / file.stem / "embeddings.npy").exists()
-        and ((data_dir() / "processed") / file.stem / "chunks.json").exists()
-    ]
-
+    pdf_files = sorted(folder.glob("*.pdf"))
     if not pdf_files:
-        st.info("请先上传并解析课程资料")
+        st.info("请先去资料管理上传 PDF。")
         return
 
     selected_file = st.selectbox(
@@ -59,9 +55,12 @@ def show_rag():
             st.markdown(query)
 
         with st.chat_message("assistant"):
-            with st.spinner("正在检索课件并生成回答……"):
+            with st.spinner("正在检索课件，首次使用需加载模型……"):
                 try:
                     answer, results = ask_question(selected_file,query)
+                except MaterialError as exc:
+                    st.warning(str(exc))
+                    return
                 except Exception:
                     st.error("问答服务暂不可用，请检查向量模型或 AI 配置。")
                     return

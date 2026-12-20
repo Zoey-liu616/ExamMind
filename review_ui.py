@@ -1,3 +1,4 @@
+from embedding_service import MaterialError
 from accounts import data_dir
 import streamlit as st
 import json
@@ -152,11 +153,14 @@ def show_review():
 
     )
     try:
-        with st.spinner("正在准备复习卡片……"):
+        with st.spinner("正在准备复习卡片，首次检索需加载模型……"):
             card = get_review_card(file_path, item,refresh=refresh)
 
-    except Exception as e:
-        st.error(f"复习卡片生成失败：{e}")
+    except MaterialError as exc:
+        st.warning(str(exc))
+        card = None
+    except Exception:
+        st.error("卡片未生成，请检查 AI 设置后重试。")
         card = None
 
     if card and card.get("is_useful"):

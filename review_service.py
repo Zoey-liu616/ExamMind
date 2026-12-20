@@ -1,7 +1,7 @@
 from accounts import data_dir
 import json
 from pathlib import Path
-from embedding_service import search_chunks
+from embedding_service import search_chunks, MaterialError, prepare_text
 from llm_test import generate_answer
 
 def generate_review_card(file_path,item):
@@ -19,7 +19,16 @@ def generate_review_card(file_path,item):
     seen_contents=set()
 
     for query in queries:
-        chunks=search_chunks(file_path,query,top_k=3)
+        try:
+            chunks=search_chunks(file_path,query,top_k=3)
+        except MaterialError:
+            # When the model is offline, use only the point's own PDF page.
+            page = str(item["page"])
+            same_page = [c for c in prepare_text(file_path) if str(c["page"]) == page]
+            if not same_page:
+                raise
+            results = same_page[:12]
+            break
 
         for chunk in chunks:
             content=chunk["content"]

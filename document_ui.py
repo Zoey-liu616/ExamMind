@@ -1,9 +1,8 @@
 from accounts_bc import data_dir
 import streamlit as st
 from pathlib import Path
-from document_processor import extract_pdf,create_chunks,save_chunks
 import json
-from embedding_service import generate_embeddings
+from embedding_service import prepare_text, MaterialError
 from knowledge import generate_knowledge
 
 def save_uploads(key):
@@ -30,6 +29,7 @@ def save_uploads(key):
         except Exception:
             messages.append(f"{name} 未保存，请检查 PDF 是否有效且未加密")
             continue
+        st.session_state.setdefault("_new_documents", []).append(name)
         added=True
         if name not in selected:selected.append(name)
     if added:st.session_state["_setup_exam"]=True
@@ -58,9 +58,16 @@ def show_documents():
     from accounts_bc import ai_key
     subject=controls()
     key="upload_"+st.session_state["_subject"]+"_"+str(st.session_state.get("_upload_rev",0))
-    st.file_uploader("上传 PDF · 自动保存",type=["pdf"],accept_multiple_files=True,key=key,on_change=save_uploads,args=(key,))
+    with st.container(key="guide_pdf"):
+        st.file_uploader("上传 PDF · 自动保存",type=["pdf"],accept_multiple_files=True,key=key,on_change=save_uploads,args=(key,))
     for msg in st.session_state.pop("_upload_messages",[]):st.warning(msg)
     folder=data_dir()/"uploads"
+    for name in st.session_state.pop("_new_documents", []):
+        try:
+            with st.spinner("正在读取课件文字……"):
+                prepare_text(folder/name)
+        except MaterialError as exc:
+            st.warning(str(exc))
     pdf_files=sorted(folder.glob("*.pdf"))
     names=[p.name for p in pdf_files]
     if not names:
@@ -86,25 +93,19 @@ def show_documents():
             proc=data_dir()/"processed"/pdf_file.stem
             parsed=(proc/"chunks.json").is_file()
             ready=(proc/"knowledge.json").is_file() and parsed
-            with st.expander("AI 出题与问答准备",expanded=False):
-                st.caption("提取时将课件文本发送给已配置的 AI，可能产生费用。")
-                if st.button("提取知识点" if not ready else "继续或更新知识点",key="extract_"+pdf_file.name):
+            st.caption(("已提取知识点" if ready else "尚未提取知识点") +
+                       (" · 可检索" if (proc/"embeddings.npy").is_file() else " · 首次查询时自动准备检索"))
+            with st.expander("更新知识点" if ready else "准备知识点"):
+                st.caption("用于速记与出题。提取会发送课件文字给 AI 并消耗额度。")
+                if st.button("继续或更新知识点" if ready else "提取知识点",key="extract_"+pdf_file.name):
                     try:
-                        if not parsed:
-                            with st.spinner("正在读取 PDF……"):
-                                chunks=create_chunks(extract_pdf(pdf_file))
-                                if not chunks:raise ValueError("未找到文字，请使用文字版 PDF。")
-                                save_chunks(pdf_file,chunks)
+                        prepare_text(pdf_file)
                         bar=st.progress(0,text="正在提取知识点")
                         def progress(i,total):
                             bar.progress(i/total,text=f"已处理 {i}/{total}")
                         generate_knowledge(pdf_file,batch_size=5,progress_callback=progress)
                         st.rerun()
-                    except Exception as e:st.error(f"未完成提取。{e}")
-                if st.button("建立问答索引",key="index_"+pdf_file.name):
-                    try:
-                        with st.spinner("首次使用需下载向量模型……"):
-                            if not parsed:save_chunks(pdf_file,create_chunks(extract_pdf(pdf_file)))
-                            generate_embeddings(pdf_file)
-                        st.success("已建立索引，可前往「复习课件 → 课件问答」。")
-                    except Exception:st.error("请检查 PDF 是否包含文字、模型是否能下载。")
+                    except MaterialError as exc:
+                        st.warning(str(exc))
+                    except Exception:
+                        st.error("提取未完成，请检查 AI 设置后重试。")

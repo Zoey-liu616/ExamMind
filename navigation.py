@@ -19,6 +19,8 @@ def link(label,area,tab,key):
     st.button(label,key=key,on_click=go,args=(area,tab))
 
 def panel():
+    from welcome_guide import show_guide
+    show_guide()
     area,tab=render_panel()
     from accounts import remember_page
     remember_page(area,tab)
@@ -76,6 +78,8 @@ def render_panel():
                     st.success(choices[model]+" 已连接。")
                 except ValueError as exc:
                     st.error(str(exc))
+        from welcome_guide import help_menu
+        help_menu()
         st.button("退出登录",type="tertiary",on_click=logout)
     if len(menus[area])==1:return area,menus[area][0]
     st.title(area)
